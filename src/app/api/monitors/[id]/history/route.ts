@@ -1,6 +1,7 @@
 import { getDb, getDbClient } from "@/db";
 import { getMonitorForUser, listHistoryForMonitor } from "@/db/queries";
 import { isUuidShape } from "@/schemas/monitor";
+import { serializeHistoryPoint } from "@/lib/history-view";
 import { requireApiSession } from "@/lib/session";
 import { hitRateLimit } from "@/lib/ratelimit";
 import { jsonError, jsonOk } from "@/lib/http";
@@ -63,13 +64,7 @@ export async function GET(request: Request, ctx: RouteCtx): Promise<Response> {
     }
     const rows = await listHistoryForMonitor(db, id, session.uid, HISTORY_LIMIT);
     return jsonOk({
-      history: rows.map((row) => ({
-        runId: row.runId,
-        startedAt: row.startedAt.toISOString(),
-        diffRatio: row.diffRatio,
-        thresholdPct: row.thresholdPct,
-        runStatus: row.runStatus,
-      })),
+      history: rows.map(serializeHistoryPoint),
     });
   } catch {
     return jsonError("unavailable", "database unavailable", 503);

@@ -10,8 +10,10 @@ import {
 } from "@/db/queries";
 import { isUuidShape } from "@/schemas/monitor";
 import { mintStorageUrl } from "@/lib/storage/signing";
+import { serializeHistoryPoint } from "@/lib/history-view";
 import { LatestDiff, type DiffPanelSpec } from "@/components/LatestDiff";
 import { RunHistory } from "@/components/RunHistory";
+import { TrendChart } from "@/components/TrendChart";
 import { MonitorActions } from "@/components/MonitorActions";
 
 export const metadata: Metadata = {
@@ -42,7 +44,9 @@ export default async function MonitorDetailPage({
 
   const lastRun = await getLatestRunForMonitor(db, id, session.uid);
   const lastDiff = lastRun === null ? null : await getDiffForRun(db, lastRun.id);
-  const history = await listHistoryForMonitor(db, id, session.uid, 20);
+  // last 50 runs — the trend chart's data window (ARCH §11)
+  const history = await listHistoryForMonitor(db, id, session.uid, 50);
+  const points = history.map(serializeHistoryPoint);
   // most recent ok run (history is ASC — scan from the end)
   const lastOkRunId = history.findLast((row) => row.runStatus === "ok")?.runId ?? null;
 
@@ -102,6 +106,11 @@ export default async function MonitorDetailPage({
           visionMd={lastDiff?.visionMd ?? null}
           panels={panels}
         />
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="text-sm font-semibold">Trend</h2>
+        <TrendChart points={points} thresholdPct={monitor.thresholdPct} />
       </section>
 
       <section className="flex flex-col gap-2">
