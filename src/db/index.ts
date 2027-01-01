@@ -104,3 +104,15 @@ export function getDbMode(
 ): DbMode {
   return resolveDbConfig(source).mode;
 }
+
+/**
+ * BLOB_READ_WRITE_TOKEN — presence selects the Vercel Blob storage driver
+ * (ARCH §6.2). Read HERE per the env-access allowlist (check:tokens); the
+ * value never leaves this module — callers use the boolean-style resolver.
+ */
+export function resolveBlobToken(
+  source: Record<string, string | undefined> = process.env,
+): string | undefined {
+  const token = source.BLOB_READ_WRITE_TOKEN;
+  return token !== undefined && token.length > 0 ? token : undefined;
+}

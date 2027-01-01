@@ -100,7 +100,7 @@ export const shares = sqliteTable(
 export const blobs = sqliteTable("blobs", {
   key: text("key").primaryKey(),                       // "shots/{monitorId}/{runId}.png" | "diffs/{diffId}.png"
   contentType: text("content_type").notNull(),         // "image/png"
-  bytes: blob("bytes").notNull(),
+  bytes: blob("bytes", { mode: "buffer" }).notNull(),
   size: integer("size").notNull(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
 });

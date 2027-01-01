@@ -142,13 +142,36 @@ describe("db — getDb() memoization + config guard", () => {
 });
 
 describe("healthz contract", () => {
-  it("returns ok + dbMode without touching tables", async () => {
+  it("returns ok + dbMode + storageMode without touching tables", async () => {
     await getTestDb();
     const { GET } = await import("@/app/api/healthz/route");
     const res = await GET();
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { ok: boolean; dbMode: string };
-    expect(body).toEqual({ ok: true, dbMode: "local" });
+    const body = (await res.json()) as {
+      ok: boolean;
+      dbMode: string;
+      storageMode: string;
+    };
+    // no BLOB_READ_WRITE_TOKEN in the test env → libsql storage driver
+    expect(body).toEqual({ ok: true, dbMode: "local", storageMode: "libsql" });
     expect(res.headers.get("cache-control")).toContain("no-store");
+  });
+
+  it("storageMode flips to blob only while BLOB_READ_WRITE_TOKEN is set (DEV-6)", async () => {
+    await getTestDb();
+    const { GET } = await import("@/app/api/healthz/route");
+    const saved = process.env.BLOB_READ_WRITE_TOKEN;
+    process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_test-fake-token";
+    try {
+      const res = await GET();
+      const body = (await res.json()) as { storageMode: string };
+      expect(body.storageMode).toBe("blob");
+    } finally {
+      if (saved === undefined) {
+        delete process.env.BLOB_READ_WRITE_TOKEN;
+      } else {
+        process.env.BLOB_READ_WRITE_TOKEN = saved;
+      }
+    }
   });
 });
