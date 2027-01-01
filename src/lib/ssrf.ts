@@ -253,6 +253,11 @@ export function setDefaultSsrfResolver(resolver: SsrfResolver | null): void {
   defaultResolver = resolver ?? realResolver;
 }
 
+/** The current default resolver (real DNS, or the test seam while installed). */
+export function getDefaultSsrfResolver(): SsrfResolver {
+  return defaultResolver;
+}
+
 function checkResolvedAddress(addr: ResolvedAddress): boolean {
   if (addr.family === 4) {
     return !isBlockedIpv4(addr.address);
