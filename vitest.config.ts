@@ -9,7 +9,7 @@ export default defineConfig({
     include: [
       "tests/unit/**/*.test.ts",
       "tests/integration/**/*.test.ts",
-      "tests/components/**/*.test.ts",
+      "tests/components/**/*.test.{ts,tsx}",
     ],
     setupFiles: ["tests/helpers/setup-node.ts"],
     testTimeout: 30000,

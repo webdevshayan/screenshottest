@@ -1,4 +1,9 @@
 // Global vitest setup, loaded for every test file (vitest.config.ts setupFiles).
-// msw server registration + @testing-library/jest-dom matchers are added here
-// as suites start using them (first used in T07 component/auth tests).
-export {};
+import "@testing-library/jest-dom/vitest";
+import { afterAll, afterEach, beforeAll } from "vitest";
+import { server } from "./msw-server";
+
+// Strict network-free policy: any unhandled HTTP request fails the test.
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
