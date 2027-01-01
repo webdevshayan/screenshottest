@@ -1,0 +1,28 @@
+# dependencies
+node_modules/
+
+# next.js build output
+.next/
+out/
+build/
+
+# env files — secrets never land in the repo
+.env
+.env.*
+!.env.example
+
+# local libsql data (dev DB lives here)
+.data/
+
+# crash dumps — never commit core files
+core
+core.*
+*.core
+
+# misc
+.DS_Store
+*.pem
+.vercel
+coverage/
+*.tsbuildinfo
+*.log
