@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, ne, type SQL } from "drizzle-orm";
 import { diffs, monitors, runs, shares, users } from "./schema";
 import type { Db } from "./index";
 import { newId } from "./uuid";
@@ -226,6 +226,9 @@ export async function getDiffForRun(db: Db, runId: string): Promise<Diff | null>
 }
 
 export interface InsertDiffValues {
+  /** Explicit id (DATA_MODEL §2: the diff id is the diff-image key component —
+   * the pipeline generates it before the overlay put). */
+  id?: string;
   runId: string;
   baselineRunId: string;
   baselineScreenshotKey: string;
@@ -238,15 +241,94 @@ export interface InsertDiffValues {
 }
 
 export async function insertDiff(db: Db, values: InsertDiffValues): Promise<Diff> {
+  const { id, ...rest } = values;
   const created = await db
     .insert(diffs)
-    .values({ id: newId(), ...values })
+    .values({ ...rest, id: id ?? newId() })
     .returning();
   const row = created[0];
   if (row === undefined) {
     throw new Error("diff insert returned no row");
   }
   return row;
+}
+
+// ---------------------------------------------------------------------------
+// baseline selection (T21 — ARCH §4.1 "baseline pick")
+
+export interface PickBaselineOptions {
+  /** monitors.baseline_run_id pin (null = auto "last ok run"). */
+  pinnedRunId?: string | null;
+  /** The run being diffed — a run is never its own baseline. */
+  excludeRunId?: string | null;
+}
+
+/**
+ * The baseline run for the next diff of a monitor, owner-scoped (SEC-04):
+ * the pinned run when it exists as an OWNED OK run of this monitor, else the
+ * newest ok run (both excluding the current run). A missing/foreign/non-ok
+ * pinned id falls back to the newest ok run — it never fails the diff.
+ * Null → the monitor has no baseline yet (first run becomes the baseline).
+ */
+export async function pickBaseline(
+  db: Db,
+  userId: string,
+  monitorId: string,
+  options: PickBaselineOptions = {},
+): Promise<Run | null> {
+  const pinnedRunId = options.pinnedRunId;
+  if (pinnedRunId !== undefined && pinnedRunId !== null) {
+    const pinned = await findBaselineRun(db, userId, monitorId, pinnedRunId, options.excludeRunId);
+    if (pinned !== null) {
+      return pinned;
+    }
+    // pinned-but-not-found → fall back to the newest ok run below
+  }
+  const rows = await db
+    .select({ run: runs })
+    .from(runs)
+    .innerJoin(monitors, eq(runs.monitorId, monitors.id))
+    .where(and(...baselineConditions(userId, monitorId, options.excludeRunId)))
+    .orderBy(desc(runs.startedAt))
+    .limit(1);
+  return rows[0]?.run ?? null;
+}
+
+function baselineConditions(
+  userId: string,
+  monitorId: string,
+  excludeRunId: string | null | undefined,
+): SQL[] {
+  const conditions: SQL[] = [
+    eq(runs.monitorId, monitorId),
+    eq(monitors.userId, userId),
+    eq(runs.status, "ok"),
+  ];
+  if (excludeRunId !== undefined && excludeRunId !== null) {
+    conditions.push(ne(runs.id, excludeRunId));
+  }
+  return conditions;
+}
+
+async function findBaselineRun(
+  db: Db,
+  userId: string,
+  monitorId: string,
+  pinnedRunId: string,
+  excludeRunId: string | null | undefined,
+): Promise<Run | null> {
+  const rows = await db
+    .select({ run: runs })
+    .from(runs)
+    .innerJoin(monitors, eq(runs.monitorId, monitors.id))
+    .where(
+      and(
+        eq(runs.id, pinnedRunId),
+        ...baselineConditions(userId, monitorId, excludeRunId),
+      ),
+    )
+    .limit(1);
+  return rows[0]?.run ?? null;
 }
 
 // ---------------------------------------------------------------------------

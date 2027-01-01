@@ -9,6 +9,8 @@ import type { BrowserLauncher } from "@/lib/shot/types";
 import { getStorage, type Storage } from "@/lib/storage";
 import { latestFire } from "@/lib/schedule";
 import type { FetchLike, SsrfResolver } from "@/lib/ssrf";
+import { runDiffPipeline } from "@/lib/diff/pipeline";
+import type { VisionProvider } from "@/lib/vision/types";
 import type { Monitor } from "@/db/queries";
 import { timingSafeEqual, createHash } from "node:crypto";
 
@@ -38,6 +40,8 @@ export interface CronRunOptions {
   perMonitorTimeoutMs?: number;
   resolve?: SsrfResolver;
   fetchImpl?: FetchLike;
+  /** Vision provider chain override (tests); default per DATA_MODEL §6 env. */
+  visionProviders?: VisionProvider[];
 }
 
 const ERROR_MESSAGE_MAX = 300;
@@ -176,7 +180,7 @@ export async function runCronPipeline(options: CronRunOptions = {}): Promise<Cro
             summary.failures.push({ monitorId: monitor.id, reason: "storage write failed" });
             continue;
           }
-          await insertRun(db, {
+          const runRow = await insertRun(db, {
             id: runId,
             monitorId: monitor.id,
             status: "ok",
@@ -187,6 +191,24 @@ export async function runCronPipeline(options: CronRunOptions = {}): Promise<Cro
             durationMs: Date.now() - monitorStart,
           });
           await updateMonitorForUser(db, monitor.id, operator.id, { lastRunAt: fire });
+          // T21 wiring: the completed ok run feeds the diff pipeline (baseline
+          // policy + pixel diff + region report + vision chain + diffs row).
+          // A diff failure never undoes the run row — it surfaces in failures.
+          const diffOutcome = await runDiffPipeline({
+            db,
+            storage,
+            monitor,
+            run: runRow,
+            ...(options.visionProviders !== undefined
+              ? { providers: options.visionProviders }
+              : {}),
+          });
+          if (!diffOutcome.ok) {
+            summary.failures.push({
+              monitorId: monitor.id,
+              reason: truncateReason(diffOutcome.reason),
+            });
+          }
           summary.ran += 1;
           continue;
         }
