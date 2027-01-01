@@ -1,15 +1,21 @@
 // CI guard: token/secret hygiene (SEC-09).
 //  1. Each secret env var NAME may appear (as process.env access or any
 //     member access) only in its allowlisted file(s) — single-read rule.
+//     ENV_OWNERS mirrors the DATA_MODEL §6 environment matrix (inventory
+//     parity is asserted by tests/unit/guards.test.ts).
 //  2. No NEXT_PUBLIC_ name may suggest a secret.
 //  3. Client build output (.next/static/**) must not contain secret names.
-//  4. Build output (.next/**) must not contain token-shaped strings.
+//  4. Build output (.next/**) must not contain token-shaped strings —
+//     T32 extension adds `blob_` and structural JWT (`eyJ….payload.sig`).
 // If .next/ is absent the build-output scans are skipped with a warning
 // (CI always builds before running this guard).
+//
+// Usage: node scripts/check-token-hygiene.mjs [targetRoot]
+//   targetRoot defaults to this repo; the selftest plants violations in tmp.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
-const ROOT = join(import.meta.dirname, "..");
+const ROOT = process.argv[2] ? join(process.argv[2]) : join(import.meta.dirname, "..");
 const SRC = join(ROOT, "src");
 const NEXT = join(ROOT, ".next");
 
@@ -42,6 +48,9 @@ const TOKEN_SHAPES = [
   { re: /sk-[A-Za-z0-9]{20,}/, label: "OpenAI-shaped key" },
   { re: /gsk_[A-Za-z0-9]{10,}/, label: "Groq-shaped key" },
   { re: /re_[A-Za-z0-9]{10,}/, label: "Resend-shaped key" },
+  { re: /blob_[A-Za-z0-9]{10,}/, label: "Blob-token-shaped string" },
+  // structural JWT: eyJ-prefixed base64url header . payload . signature
+  { re: /eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/, label: "JWT-shaped string" },
 ];
 
 function walk(dir) {

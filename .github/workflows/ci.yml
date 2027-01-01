@@ -39,6 +39,9 @@ jobs:
       - name: Guard — token hygiene
         run: npm run check:tokens
 
+      - name: Guard — token hygiene selftest (plants violations in tmp)
+        run: npm run check:tokens:selftest
+
       - name: Guard — client bundle budget
         run: npm run check:bundle
 
