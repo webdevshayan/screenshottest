@@ -176,5 +176,13 @@ export function createFakeLauncher(scripts: FakePageScript[]): FakeLauncherContr
     },
   };
 
-  return { launcher, handle, contexts, launchCalls, browserClosed };
+  return {
+    launcher,
+    handle,
+    contexts,
+    launchCalls,
+    get browserClosed() {
+      return browserClosed;
+    },
+  };
 }

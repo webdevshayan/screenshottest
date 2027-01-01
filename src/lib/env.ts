@@ -129,3 +129,17 @@ export function getLauncherOverride(
 ): "local" | "serverless" | undefined {
   return env.LAUNCHER;
 }
+
+/**
+ * Cron budgets accessor (T16) — CRON_WALL_BUDGET_S (default 280) and
+ * CRON_MAX_MONITORS (default 10). Member access stays inside this module
+ * (check:tokens allowlist), same pattern as getLauncherOverride.
+ */
+export interface CronBudgets {
+  wallBudgetS: number;
+  maxMonitors: number;
+}
+
+export function getCronBudgets(env: AppEnv = getAppEnv()): CronBudgets {
+  return { wallBudgetS: env.CRON_WALL_BUDGET_S, maxMonitors: env.CRON_MAX_MONITORS };
+}

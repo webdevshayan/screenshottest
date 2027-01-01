@@ -41,6 +41,20 @@ export async function getOrCreateOperatorUser(db: Db): Promise<User> {
   return row;
 }
 
+/**
+ * The single operator row, READ-ONLY (cron path scopes its due-set to it —
+ * the only principal in the single-operator MVP). Null when nobody has ever
+ * logged in (no monitors can exist → the pipeline reports an empty run).
+ */
+export async function getOperatorUser(db: Db): Promise<User | null> {
+  const rows = await db
+    .select()
+    .from(users)
+    .where(eq(users.isOperator, true))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
 // ---------------------------------------------------------------------------
 // monitors (owner-scoped — every function takes userId)
 
@@ -102,6 +116,9 @@ export interface UpdateMonitorPatch {
   baselineRunId?: string | null;
   viewportW?: number;
   viewportH?: number;
+  /** Advances on every run attempt (even failures — DATA_MODEL §7 prevents
+   * immediate re-fire on the recovery pass). */
+  lastRunAt?: Date | null;
 }
 
 export async function updateMonitorForUser(
@@ -134,6 +151,9 @@ export async function deleteMonitorForUser(
 // runs + diffs
 
 export interface InsertRunValues {
+  /** Explicit id (DATA_MODEL §2: the run id is the storage key component —
+   * the cron pipeline generates it before the screenshot put). */
+  id?: string;
   monitorId: string;
   status: "ok" | "failed" | "timeout";
   screenshotKey?: string | null;
@@ -141,12 +161,14 @@ export interface InsertRunValues {
   errorMessage?: string | null;
   durationMs?: number | null;
   finishedAt?: Date | null;
+  /** Explicit start (cron pipeline back-dates to the capture attempt). */
+  startedAt?: Date;
 }
 
 export async function insertRun(db: Db, values: InsertRunValues): Promise<Run> {
   const created = await db
     .insert(runs)
-    .values({ id: newId(), ...values })
+    .values({ id: values.id ?? newId(), ...values })
     .returning();
   const row = created[0];
   if (row === undefined) {
