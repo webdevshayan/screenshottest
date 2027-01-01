@@ -18,6 +18,7 @@ const eslintConfig = [
       "out/**",
       "drizzle/**",
       "coverage/**",
+      "next-env.d.ts",
     ],
   },
 ];

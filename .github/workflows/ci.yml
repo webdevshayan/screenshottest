@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Tests (unit + integration + components; e2e excluded, no browsers)
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Audit (runtime deps only, high+)
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Guard — no dangerouslySetInnerHTML
+        run: npm run check:no-danger
+
+      - name: Guard — token hygiene
+        run: npm run check:tokens
+
+      - name: Guard — client bundle budget
+        run: npm run check:bundle
+
+      - name: Guard — schema drift (bootstrap ≡ migrations)
+        run: npm run db:check:drift

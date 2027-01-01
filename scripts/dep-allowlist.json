@@ -1,0 +1,36 @@
+{
+  "runtime": {
+    "next": "15.5.31",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "@libsql/client": "0.18.0",
+    "drizzle-orm": "0.45.4",
+    "zod": "4.6.7",
+    "tailwindcss": "4.3.5",
+    "@tailwindcss/postcss": "4.3.5",
+    "playwright-core": "1.57.0",
+    "@sparticuz/chromium": "143.0.4",
+    "@vercel/blob": "2.9.0",
+    "pixelmatch": "8.0.0",
+    "pngjs": "7.0.0",
+    "bcryptjs": "3.0.3",
+    "server-only": "0.0.1"
+  },
+  "dev": {
+    "typescript": "5.9.3",
+    "vitest": "5.1.2",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/jest-dom": "8.0.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "jsdom": "31.3.0",
+    "msw": "3.0.13",
+    "playwright": "1.57.0",
+    "drizzle-kit": "0.31.11",
+    "eslint": "9.39.5",
+    "eslint-config-next": "15.5.31",
+    "@eslint/eslintrc": "3.3.7",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0"
+  }
+}
