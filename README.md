@@ -72,7 +72,7 @@ placeholders — provisioning is the deploy phase's job, below).
 1. **Database — orchestrator-owned provisioning:** create the Turso database
    and an auth token; set `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN`. The
    schema self-bootstraps (`CREATE TABLE IF NOT EXISTS`, idempotent,
-   single-flight) on first request — no migration job to run.
+   single-flight) on first request; no migration job to run.
 2. **Env vars** (Project → Settings → Environment Variables): the `prod`
    rows of the matrix above, from `.env.production.example`. Verify
    `SCREENSHOT_ALLOWLIST_HOSTS` is **NOT** set (SEC-13 release-gate item —
