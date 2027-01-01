@@ -28,6 +28,7 @@ describe("LatestDiff", () => {
     const { container } = render(
       <LatestDiff
         runStatus="ok"
+        runStartedAt="2027-03-01T03:00:00.000Z"
         ratio={3.2}
         thresholdPct={2}
         errorMessage={null}
@@ -54,6 +55,7 @@ describe("LatestDiff", () => {
     render(
       <LatestDiff
         runStatus={null}
+        runStartedAt={null}
         ratio={null}
         thresholdPct={2}
         errorMessage={null}
@@ -70,6 +72,7 @@ describe("LatestDiff", () => {
     const { container } = render(
       <LatestDiff
         runStatus="ok"
+        runStartedAt="2027-03-01T03:00:00.000Z"
         ratio={null}
         thresholdPct={2}
         errorMessage={null}
@@ -91,6 +94,7 @@ describe("LatestDiff", () => {
     const { container } = render(
       <LatestDiff
         runStatus="timeout"
+        runStartedAt="2027-03-01T05:00:00.000Z"
         ratio={null}
         thresholdPct={2}
         errorMessage="capture watchdog breached after 25s"

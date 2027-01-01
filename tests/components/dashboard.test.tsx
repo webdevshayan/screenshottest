@@ -35,6 +35,7 @@ function toRow({ monitor, lastRun, lastDiff }: DashboardRowData): DashboardRow {
             status: lastRun.status,
             startedAt: lastRun.startedAt.toISOString(),
             screenshotKey: lastRun.screenshotKey,
+            errorMessage: lastRun.errorMessage,
           },
     lastDiff:
       lastDiff === null ? null : { id: lastDiff.id, diffPixelRatio: lastDiff.diffPixelRatio },
@@ -69,7 +70,7 @@ describe("dashboard — MonitorList", () => {
         status: "active",
         baselineRunId: null,
       },
-      lastRun: { id: "r-1", status: "ok", startedAt: "2027-01-01T03:00:05.000Z", screenshotKey: "shots/m-1/r-1.png" },
+      lastRun: { id: "r-1", status: "ok", startedAt: "2027-01-01T03:00:05.000Z", screenshotKey: "shots/m-1/r-1.png", errorMessage: null },
       lastDiff: { id: "d-1", diffPixelRatio: 0 },
     };
     const { container } = render(<MonitorList rows={[row]} />);
@@ -121,7 +122,7 @@ describe("dashboard — MonitorList", () => {
         status: "paused",
         baselineRunId: null,
       },
-      lastRun: { id: "r-2", status: "timeout", startedAt: "2027-01-01T15:00:10.000Z", screenshotKey: null },
+      lastRun: { id: "r-2", status: "timeout", startedAt: "2027-01-01T15:00:10.000Z", screenshotKey: null, errorMessage: "watchdog breach" },
       lastDiff: null,
     };
     const { container } = render(<MonitorList rows={[row]} />);

@@ -104,6 +104,7 @@ export default async function MonitorDetailPage({
       <section className="rounded-lg border border-neutral-200 bg-white p-4">
         <LatestDiff
           runStatus={lastRun?.status ?? null}
+          runStartedAt={lastRun !== null ? lastRun.startedAt.toISOString() : null}
           ratio={lastDiff?.diffPixelRatio ?? null}
           thresholdPct={monitor.thresholdPct}
           errorMessage={lastRun?.errorMessage ?? null}

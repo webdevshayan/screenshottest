@@ -82,6 +82,7 @@ export default async function ShareViewPage({
       <section className="rounded-lg border border-neutral-200 bg-white p-4">
         <LatestDiff
           runStatus={run.status}
+          runStartedAt={run.startedAt.toISOString()}
           ratio={diff.diffPixelRatio}
           thresholdPct={monitor.thresholdPct}
           errorMessage={run.errorMessage ?? null}

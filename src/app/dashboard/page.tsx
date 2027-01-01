@@ -35,6 +35,7 @@ export default async function DashboardPage() {
             status: lastRun.status,
             startedAt: lastRun.startedAt.toISOString(),
             screenshotKey: lastRun.screenshotKey,
+            errorMessage: lastRun.errorMessage,
           },
     lastDiff:
       lastDiff === null

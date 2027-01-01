@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/Badge";
 import { DiffImage } from "@/components/DiffImage";
+import { CaptureFailureRow, NeverRunState, VisionUnavailableNote } from "@/components/EmptyState";
 
 // LatestDiff (ARCHITECTURE §3 <LatestDiff>, BUILD_PLAN T25): the baseline /
 // current / overlay trio with per-piece status text for missing pieces, the
@@ -18,6 +19,8 @@ export interface DiffPanelSpec {
 export interface LatestDiffProps {
   /** Status of the run the diff belongs to (null = the monitor never ran). */
   runStatus: "ok" | "failed" | "timeout" | null;
+  /** ISO start of the run (capture-failure row timestamp). */
+  runStartedAt: string | null;
   /** null = baseline run or undecodable comparison. */
   ratio: number | null;
   thresholdPct: number;
@@ -39,18 +42,10 @@ function ratioTone(ratio: number, thresholdPct: number): "ok" | "error" | "neutr
 }
 
 export function LatestDiff(props: LatestDiffProps) {
-  const { runStatus, ratio, thresholdPct, errorMessage, visionStatus, visionMd, panels } = props;
+  const { runStatus, runStartedAt, ratio, thresholdPct, errorMessage, visionStatus, visionMd, panels } = props;
 
   if (runStatus === null) {
-    return (
-      <div className="rounded-lg border border-dashed border-neutral-300 bg-white p-6 text-center">
-        <p className="text-sm font-medium">No runs yet</p>
-        <p className="mt-1 text-sm text-neutral-600">
-          Run the monitor now or wait for the next scheduled pass — the first
-          capture becomes the baseline.
-        </p>
-      </div>
-    );
+    return <NeverRunState />;
   }
 
   return (
@@ -68,10 +63,12 @@ export function LatestDiff(props: LatestDiffProps) {
         )}
       </div>
 
-      {runStatus !== "ok" && errorMessage !== null ? (
-        <p role="status" className="text-xs text-red-700">
-          Capture problem: {errorMessage}
-        </p>
+      {runStatus !== "ok" ? (
+        <CaptureFailureRow
+          status={runStatus}
+          reason={errorMessage}
+          startedAt={runStartedAt ?? ""}
+        />
       ) : null}
 
       <div className="flex flex-wrap gap-3">
@@ -89,11 +86,13 @@ export function LatestDiff(props: LatestDiffProps) {
         )}
       </div>
 
+      <VisionUnavailableNote visionStatus={visionStatus} />
+
       {visionMd !== null && visionMd.length > 0 ? (
         <div>
           <p className="text-xs font-semibold text-neutral-700">
             Vision summary
-            {visionStatus === "error" ? " (AI vision unavailable — deterministic pixel report)" : null}
+            {visionStatus === "error" ? " (deterministic pixel report)" : null}
             {visionStatus === "pixel_only" ? " (pixel-only report)" : null}
           </p>
           {/* PLAIN TEXT ONLY — never parsed as HTML/markdown (invariant I7) */}

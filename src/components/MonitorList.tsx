@@ -1,9 +1,12 @@
 import { Badge, statusTone } from "@/components/ui/Badge";
 import { MonitorActions } from "@/components/MonitorActions";
+import { CaptureFailureRow, FirstRunBaselineNote } from "@/components/EmptyState";
 
 // Server-rendered monitor list. Rows are assembled server-side from
 // owner-scoped queries only (getDashboardRows) — the component renders
 // exactly what it is given, so foreign rows can never leak in here.
+// Partial states (T28): ok run without a diff → first-run-as-baseline
+// explainer; failed/timeout latest run → capture-failure row.
 
 export interface DashboardRow {
   monitor: {
@@ -22,6 +25,7 @@ export interface DashboardRow {
     status: "ok" | "failed" | "timeout";
     startedAt: string;
     screenshotKey: string | null;
+    errorMessage: string | null;
   } | null;
   lastDiff: {
     id: string;
@@ -81,6 +85,18 @@ export function MonitorList({ rows }: { rows: DashboardRow[] }) {
               <span>last run {row.lastRun.startedAt}</span>
             ) : null}
           </div>
+          {row.lastRun !== null && row.lastRun.status !== "ok" ? (
+            <CaptureFailureRow
+              status={row.lastRun.status}
+              reason={row.lastRun.errorMessage}
+              startedAt={row.lastRun.startedAt}
+            />
+          ) : null}
+          {row.lastRun !== null &&
+          row.lastRun.status === "ok" &&
+          row.lastDiff === null ? (
+            <FirstRunBaselineNote />
+          ) : null}
           <MonitorActions
             monitorId={row.monitor.id}
             status={row.monitor.status}
