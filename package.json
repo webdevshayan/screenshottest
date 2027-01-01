@@ -24,11 +24,13 @@
   },
   "dependencies": {
     "@libsql/client": "0.18.0",
+    "@sparticuz/chromium": "143.0.4",
     "@tailwindcss/postcss": "4.3.5",
     "@vercel/blob": "2.9.0",
     "bcryptjs": "3.0.3",
     "drizzle-orm": "0.45.4",
     "next": "15.5.31",
+    "playwright-core": "1.57.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "0.0.1",
@@ -48,6 +50,7 @@
     "eslint-config-next": "15.5.31",
     "jsdom": "31.3.0",
     "msw": "3.0.13",
+    "playwright": "1.57.0",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   },

@@ -118,3 +118,14 @@ export function getAllowlistHosts(env: AppEnv = getAppEnv()): string[] {
     .map((h) => h.trim().toLowerCase())
     .filter((h) => h.length > 0);
 }
+
+/**
+ * LAUNCHER override accessor (T14 launcher factory). The env-name member
+ * access stays INSIDE this module (check:tokens allowlist); consumers use
+ * this function instead of touching env.LAUNCHER.
+ */
+export function getLauncherOverride(
+  env: AppEnv = getAppEnv(),
+): "local" | "serverless" | undefined {
+  return env.LAUNCHER;
+}

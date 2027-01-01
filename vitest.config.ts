@@ -14,11 +14,16 @@ export default defineConfig({
     setupFiles: ["tests/helpers/setup-node.ts"],
     testTimeout: 30000,
     hookTimeout: 30000,
-    // @vercel/blob must be processed by the vitest module runner (inlined) so
-    // that its bare "undici" import hits the resolve.alias below — the SDK
-    // carries a NESTED undici copy (node_modules/@vercel/blob/node_modules/
-    // undici), so vi.mock("undici") from a test file can never reach it.
-    server: { deps: { inline: [/@vercel\/blob/] } },
+    // These packages must be processed by the vitest module runner (inlined)
+    // so tests can mock/alias their internals:
+    //   - @vercel/blob: its bare "undici" import hits the resolve.alias below
+    //     (it carries a NESTED undici copy — vi.mock from a test file can
+    //     never reach it).
+    //   - playwright / playwright-core / @sparticuz/chromium: launcher-factory
+    //     tests vi.mock them so no real browser ever launches in CI.
+    server: {
+      deps: { inline: [/@vercel\/blob/, /^playwright$/, /^playwright-core$/, /@sparticuz\/chromium/] },
+    },
     // e2e (tests/e2e) is intentionally excluded — local-only playwright suite (T33).
   },
   resolve: {
