@@ -186,6 +186,9 @@ describe("12 MP performance smoke (T17 AC: <2 s)", () => {
 
     expect(outcome.diffCount).toBeGreaterThan(0);
     expect(overlayPng.length).toBeGreaterThan(0);
+    // Surfaced so suite runs log the measured pipeline time against the
+    // T17 acceptance budget (never relaxed):
+    console.info(`12MP smoke elapsed: ${Math.round(elapsed)}ms (budget 2000ms)`);
     expect(elapsed).toBeLessThan(2000);
   }, 30_000);
 });

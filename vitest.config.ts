@@ -1,4 +1,4 @@
-import { defineConfig } from "vitest/config";
+import { defineConfig, configDefaults } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 
@@ -6,14 +6,45 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: "node",
-    include: [
-      "tests/unit/**/*.test.ts",
-      "tests/integration/**/*.test.ts",
-      "tests/components/**/*.test.{ts,tsx}",
-    ],
     setupFiles: ["tests/helpers/setup-node.ts"],
     testTimeout: 30000,
     hookTimeout: 30000,
+    // Default reporter hides passing tests' stdout ("passed-only"); we want
+    // the perf smoke's measured elapsed line visible in every `npm test`:
+    silent: false,
+    // PERF ISOLATION: the T17 12 MP smoke (tests/unit/imaging.test.ts, <2 s
+    // budget) is CPU-bound and must not race the rest of the suite for
+    // workers — under the fully parallel run it was observed at ~2056 ms on
+    // a loaded machine. Split into two projects: "main" runs everything
+    // except the smoke, "perf" runs only the smoke as a dedicated
+    // single-worker group (sequence.groupOrder: 1 → groups run strictly
+    // after all group-0 files finish; no relaxation of the 2000 ms budget).
+    // Both still run inside the single `vitest run` behind `npm test`.
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "main",
+          include: [
+            "tests/unit/**/*.test.ts",
+            "tests/integration/**/*.test.ts",
+            "tests/components/**/*.test.{ts,tsx}",
+          ],
+          exclude: [...configDefaults.exclude, "tests/unit/imaging.test.ts"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "perf",
+          include: ["tests/unit/imaging.test.ts"],
+          // Single file, single worker: zero intra-project parallelism.
+          fileParallelism: false,
+          maxWorkers: 1,
+          sequence: { groupOrder: 1 },
+        },
+      },
+    ],
     // These packages must be processed by the vitest module runner (inlined)
     // so tests can mock/alias their internals:
     //   - @vercel/blob: its bare "undici" import hits the resolve.alias below
