@@ -1,4 +1,4 @@
-import { and, desc, eq, ne, type SQL } from "drizzle-orm";
+import { and, desc, eq, isNotNull, ne, type SQL } from "drizzle-orm";
 import { diffs, monitors, runs, shares, users } from "./schema";
 import type { Db } from "./index";
 import { newId } from "./uuid";
@@ -241,6 +241,9 @@ export interface InsertDiffValues {
   visionProvider?: string | null;
   visionMd?: string | null;
   regionReportJson?: unknown;
+  /** Alert stamp (T24) — set ONLY when a channel delivery succeeded. */
+  alertedAt?: Date | null;
+  alertChannel?: string | null;
 }
 
 export async function insertDiff(db: Db, values: InsertDiffValues): Promise<Diff> {
@@ -335,10 +338,63 @@ async function findBaselineRun(
 }
 
 // ---------------------------------------------------------------------------
+// alerts (T24 — ARCH §9 trigger/dedup, D6)
+
+export type AlertChannel = "email" | "webhook";
+
+/**
+ * The latest diffs.alerted_at for a monitor, owner-scoped (SEC-04: the join
+ * filters by monitors.user_id IN THE SQL). Drives the 6 h alert dedup window
+ * (D6). Null when this monitor never alerted.
+ */
+export async function getLatestAlertedAtForMonitor(
+  db: Db,
+  monitorId: string,
+  userId: string,
+): Promise<Date | null> {
+  const rows = await db
+    .select({ alertedAt: diffs.alertedAt })
+    .from(diffs)
+    .innerJoin(runs, eq(diffs.runId, runs.id))
+    .innerJoin(monitors, eq(runs.monitorId, monitors.id))
+    .where(
+      and(
+        eq(runs.monitorId, monitorId),
+        eq(monitors.userId, userId),
+        isNotNull(diffs.alertedAt),
+      ),
+    )
+    .orderBy(desc(diffs.alertedAt))
+    .limit(1);
+  return rows[0]?.alertedAt ?? null;
+}
+
+/**
+ * Success stamp on the diff row (ARCH §9: alerted_at/alert_channel written
+ * ONLY on a successful channel send; failed attempts leave alerted_at null).
+ * diffId is pipeline-internal (never user-supplied input) — the stamp always
+ * targets a diff the pipeline itself just produced.
+ */
+export async function markDiffAlerted(
+  db: Db,
+  diffId: string,
+  channel: AlertChannel,
+  at: Date,
+): Promise<void> {
+  await db.update(diffs).set({ alertedAt: at, alertChannel: channel }).where(eq(diffs.id, diffId));
+}
+
+// ---------------------------------------------------------------------------
 // shares (created/revoked in a later phase; read helper for share views)
 
 export async function getShareBySlug(db: Db, slug: string): Promise<Share | null> {
   const rows = await db.select().from(shares).where(eq(shares.slug, slug)).limit(1);
+  return rows[0] ?? null;
+}
+
+/** The share row for a diff, if one exists (one share per diff — T27). */
+export async function getShareForDiff(db: Db, diffId: string): Promise<Share | null> {
+  const rows = await db.select().from(shares).where(eq(shares.diffId, diffId)).limit(1);
   return rows[0] ?? null;
 }
 

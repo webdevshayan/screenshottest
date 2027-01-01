@@ -10,6 +10,7 @@ import { getStorage, type Storage } from "@/lib/storage";
 import { latestFire } from "@/lib/schedule";
 import type { FetchLike, SsrfResolver } from "@/lib/ssrf";
 import { runDiffPipeline } from "@/lib/diff/pipeline";
+import { decideAlert, defaultAlertChannels, newAlertInvocationState, type AlertChannels } from "@/lib/alerts/decide";
 import type { VisionProvider } from "@/lib/vision/types";
 import type { Monitor } from "@/db/queries";
 import { timingSafeEqual, createHash } from "node:crypto";
@@ -42,6 +43,8 @@ export interface CronRunOptions {
   fetchImpl?: FetchLike;
   /** Vision provider chain override (tests); default per DATA_MODEL §6 env. */
   visionProviders?: VisionProvider[];
+  /** Alert channel pair override (tests); default `defaultAlertChannels()`. */
+  alertChannels?: AlertChannels;
 }
 
 const ERROR_MESSAGE_MAX = 300;
@@ -140,6 +143,11 @@ export async function runCronPipeline(options: CronRunOptions = {}): Promise<Cro
   const handle = await launcher.launch(launchOptions);
 
   const storage = options.storage ?? (await getStorage());
+  // T24 alert wiring: ONE invocation state (dedup attempts + ≤10-send cap)
+  // shared across the whole loop (D6). decideAlert never throws and a failing
+  // webhook never blocks the other monitors — the summary shape is unchanged.
+  const alertState = newAlertInvocationState();
+  const alertChannels = options.alertChannels ?? defaultAlertChannels();
 
   try {
     for (const entry of work) {
@@ -207,6 +215,24 @@ export async function runCronPipeline(options: CronRunOptions = {}): Promise<Cro
             summary.failures.push({
               monitorId: monitor.id,
               reason: truncateReason(diffOutcome.reason),
+            });
+          } else if (diffOutcome.alertable) {
+            // T24: alert decision (strict threshold + 6 h dedup + cap) — a
+            // failing channel degrades to a logged no-op, never a loop abort.
+            await decideAlert({
+              db,
+              userId: operator.id,
+              monitorId: monitor.id,
+              monitorName: monitor.name,
+              monitorUrl: monitor.url,
+              runId: runRow.id,
+              diffId: diffOutcome.diff.id,
+              ratio: diffOutcome.ratio,
+              thresholdPct: monitor.thresholdPct,
+              visionSummary: diffOutcome.diff.visionMd,
+              state: alertState,
+              channels: alertChannels,
+              now,
             });
           }
           summary.ran += 1;

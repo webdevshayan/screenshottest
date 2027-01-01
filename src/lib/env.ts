@@ -143,3 +143,12 @@ export interface CronBudgets {
 export function getCronBudgets(env: AppEnv = getAppEnv()): CronBudgets {
   return { wallBudgetS: env.CRON_WALL_BUDGET_S, maxMonitors: env.CRON_MAX_MONITORS };
 }
+
+/**
+ * NEXT_PUBLIC_APP_URL accessor (T22/T24 alert consumers) — member access
+ * stays inside this module (check:tokens allowlist), same pattern as
+ * getLauncherOverride/getCronBudgets.
+ */
+export function getAppUrl(env: AppEnv = getAppEnv()): string {
+  return env.NEXT_PUBLIC_APP_URL;
+}
