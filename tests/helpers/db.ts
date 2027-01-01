@@ -7,6 +7,7 @@ import { users, monitors, runs, diffs, shares } from "@/db/schema";
 import type { Db } from "@/db/index";
 import type { Monitor, User } from "@/db/queries";
 import { newId } from "@/db/uuid";
+import { setDefaultSsrfResolver } from "@/lib/ssrf";
 
 // Integration test DB helper — ONE tmp file DB per test file (vitest isolates
 // module registries per file). Set env BEFORE any getDb() call: helpers run
@@ -15,6 +16,26 @@ import { newId } from "@/db/uuid";
 export const TEST_ADMIN_PASSWORD = "test-operator-password-1";
 export const TEST_SESSION_SECRET =
   "test-session-secret-0123456789abcdef0123456789";
+
+/**
+ * Synthetic public address returned by the test DNS resolver below. IP-literal
+ * targets and blocked literals still go through the real ssrf gates — only
+ * NAME resolution is stubbed (DEV-10).
+ */
+export const TEST_RESOLVED_PUBLIC_IP = "93.184.216.34";
+
+/**
+ * DEV-10 test seam: iteration-1 route tests post hostname URLs (example.com
+ * etc.); with the real SSRF guard (T13) those would do real DNS. Install a
+ * synthetic resolver that answers every hostname with a public IP so the
+ * route suites stay network-free. SSRF-specific suites pass their own
+ * `resolve` per call and are unaffected by this default.
+ */
+function installTestSsrfResolver(): void {
+  setDefaultSsrfResolver(async () => [
+    { address: TEST_RESOLVED_PUBLIC_IP, family: 4 },
+  ]);
+}
 
 export interface TestDb {
   client: Client;
@@ -29,6 +50,7 @@ export async function getTestDb(): Promise<TestDb> {
   if (ctx !== null) {
     return ctx;
   }
+  installTestSsrfResolver();
   const dir = mkdtempSync(path.join(tmpdir(), "screenshottest-test-"));
   const dbPath = `file:${path.join(dir, "test.db")}`;
   const env = process.env as Record<string, string | undefined>;
