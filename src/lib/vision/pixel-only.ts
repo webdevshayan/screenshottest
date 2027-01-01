@@ -9,7 +9,8 @@ import { VISION_SUMMARY_MAX_CHARS } from "./types";
 
 export const PIXEL_ONLY_PROVIDER_ID = "pixel-only" as const;
 
-function groupThousands(n: number): string {
+/** Thousands-grouped integer formatting (deterministic across locales). */
+export function groupThousands(n: number): string {
   return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 

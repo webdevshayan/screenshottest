@@ -1,12 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { decodePngSafe, encodePng } from "@/lib/imaging/png";
-import { normalizePair } from "@/lib/imaging/normalize";
-import { diffNormalizedPair } from "@/lib/diff/pixel";
-import { buildRegionReport } from "@/lib/diff/regions";
 import { describeBestEffort, defaultVisionProviders } from "@/lib/vision/chain";
 import { clampSummary, renderPixelOnlySummary } from "@/lib/vision/pixel-only";
-import { VISION_SUMMARY_MAX_CHARS, type VisionDiffInput, type VisionDiffResult, type VisionProvider } from "@/lib/vision/types";
-import { BLUE, WHITE, blockPng, decodeOf } from "../fixtures/png/synth";
+import { VISION_SUMMARY_MAX_CHARS, type VisionDiffResult, type VisionProvider } from "@/lib/vision/types";
+import { buildVisionInput } from "../fixtures/vision/input";
 
 // Vision chain integration (TEST_PLAN §4.6, BUILD_PLAN T19): with ZERO
 // configured keys the default chain is pixel-only with ZERO network (msw is
@@ -15,26 +11,7 @@ import { BLUE, WHITE, blockPng, decodeOf } from "../fixtures/png/synth";
 // through; all-fail degrades to pixel-only with vision_status "error"; the
 // chain never throws into the run pipeline.
 
-function realVisionInput(): VisionDiffInput {
-  const baselineImg = decodeOf(blockPng(640, 400, { x: 0, y: 0, w: 0, h: 0 }, BLUE));
-  const currentImg = decodeOf(blockPng(640, 400, { x: 448, y: 64, w: 128, h: 64 }, BLUE));
-  const pair = normalizePair(baselineImg, currentImg);
-  const outcome = diffNormalizedPair(pair);
-  const report = buildRegionReport(outcome.changedMask, pair.width, pair.height, 0);
-  const overlay = decodePngSafe(encodePng({ width: pair.width, height: pair.height, data: outcome.overlayRgba }));
-  if (overlay === null || report.clusters.length === 0) {
-    throw new Error("fixture: expected a decodable overlay and at least one region");
-  }
-  return {
-    baseline: encodePng({ width: pair.width, height: pair.height, data: pair.baseline }),
-    current: encodePng({ width: pair.width, height: pair.height, data: pair.current }),
-    overlay: encodePng({ width: overlay.width, height: overlay.height, data: overlay.data }),
-    regions: report.clusters,
-    thresholdPct: 2,
-    pixelRatio: outcome.ratio,
-    pageHeightChangedPx: pair.pageHeightChangedPx,
-  };
-}
+const realVisionInput = buildVisionInput;
 
 interface FakeBehavior {
   configured?: boolean;
@@ -203,10 +180,14 @@ describe("hardening (D5 — vision never throws into the pipeline)", () => {
     expect(outcome.summary.length).toBeGreaterThan(0);
   });
 
-  it("the default provider list is non-empty and self-sufficient", async () => {
+  it("the default provider list is the ordered remote chain (unconfigured here — env fact) and the chain still lands on pixel-only", async () => {
     const providers = defaultVisionProviders();
-    expect(providers.length).toBeGreaterThan(0);
-    expect(providers.every((p) => p.isConfigured())).toBe(true);
+    expect(providers.map((p) => p.id)).toEqual(["openai", "openrouter", "gemini"]);
+    // NO vision keys exist in this environment — every remote is unconfigured
+    expect(providers.every((p) => !p.isConfigured())).toBe(true);
+    const outcome = await describeBestEffort(realVisionInput());
+    expect(outcome.providerId).toBe("pixel-only");
+    expect(outcome.visionStatus).toBe("pixel_only");
   });
 });
 

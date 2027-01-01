@@ -1,3 +1,7 @@
+import { getSecrets } from "@/lib/secrets";
+import { createGeminiProvider } from "./gemini";
+import { createOpenAiProvider } from "./openai";
+import { createOpenRouterProvider } from "./openrouter";
 import { createPixelOnlyProvider, PIXEL_ONLY_PROVIDER_ID } from "./pixel-only";
 import type { VisionDiffInput, VisionDiffResult, VisionProvider } from "./types";
 
@@ -31,12 +35,19 @@ export interface DescribeOptions {
 }
 
 /**
- * The provider order for the process default chain. T19 ships pixel-only;
- * T20 prepends the pinned-host remote gateways (each `isConfigured()` gates
- * on its key, so an unkeyed provider costs nothing).
+ * The provider order for the process default chain (ARCH §8.2, D1):
+ * openai → openrouter → gemini, each gated on its key via `isConfigured()`
+ * (unkeyed providers cost nothing — no network). The pixel-only provider is
+ * NOT in the list: the chain falls back to it deterministically when every
+ * configured remote fails or none is configured (see describeBestEffort).
  */
 export function defaultVisionProviders(): VisionProvider[] {
-  return [createPixelOnlyProvider()];
+  const secrets = getSecrets();
+  return [
+    createOpenAiProvider(secrets),
+    createOpenRouterProvider(secrets),
+    createGeminiProvider(secrets),
+  ];
 }
 
 /** Map a chain outcome onto the diffs.vision_status column (DATA_MODEL §2). */
