@@ -27,3 +27,4 @@ core.*
 coverage/
 *.tsbuildinfo
 *.log
+.env*
