@@ -152,3 +152,19 @@ export function getCronBudgets(env: AppEnv = getAppEnv()): CronBudgets {
 export function getAppUrl(env: AppEnv = getAppEnv()): string {
   return env.NEXT_PUBLIC_APP_URL;
 }
+
+/**
+ * Absolute origin for BUILD-TIME metadata only (metadataBase, sitemap.xml,
+ * robots.txt) — unlike getAppUrl() this NEVER throws: static generation runs
+ * without NEXT_PUBLIC_APP_URL in CI and fresh clones, where the dev default
+ * keeps `next build` green (canonical/OG URLs resolve against it; CI serves
+ * no traffic). Runtime consumers (share links, alert payloads) keep using
+ * getAppUrl(), which still fails loudly in production without the var.
+ */
+export function getMetadataOrigin(): string {
+  const raw = process.env.NEXT_PUBLIC_APP_URL;
+  if (raw !== undefined && raw.length > 0) {
+    return raw;
+  }
+  return "http://localhost:3000";
+}
