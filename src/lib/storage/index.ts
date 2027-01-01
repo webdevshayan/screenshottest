@@ -1,4 +1,5 @@
 import { getDb, resolveBlobToken } from "@/db/index";
+import { BlobStorageDriver } from "./blob-driver";
 import { LibsqlStorageDriver } from "./libsql-driver";
 import type { Storage, StorageMode } from "./types";
 
@@ -20,10 +21,15 @@ export function getStorageMode(
 }
 
 /**
- * The process-wide storage handle for the selected driver. T12 completes
- * driver selection (token present → Vercel Blob driver over the same
- * interface); until that lands, every environment uses libsql.
+ * The process-wide storage handle for the selected driver: BLOB_READ_WRITE_TOKEN
+ * present → Vercel Blob driver; absent (default in dev/test/CI and the MVP
+ * posture) → libsql BLOB-table driver. Identical interface either way (I4's
+ * sibling for storage); serving is app-mediated for both (D7).
  */
 export async function getStorage(): Promise<Storage> {
+  const blobToken = resolveBlobToken();
+  if (blobToken !== undefined) {
+    return new BlobStorageDriver(blobToken);
+  }
   return new LibsqlStorageDriver(await getDb());
 }

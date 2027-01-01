@@ -14,17 +14,38 @@ export default defineConfig({
     setupFiles: ["tests/helpers/setup-node.ts"],
     testTimeout: 30000,
     hookTimeout: 30000,
+    // @vercel/blob must be processed by the vitest module runner (inlined) so
+    // that its bare "undici" import hits the resolve.alias below — the SDK
+    // carries a NESTED undici copy (node_modules/@vercel/blob/node_modules/
+    // undici), so vi.mock("undici") from a test file can never reach it.
+    server: { deps: { inline: [/@vercel\/blob/] } },
     // e2e (tests/e2e) is intentionally excluded — local-only playwright suite (T33).
   },
   resolve: {
-    alias: {
-      "@": fileURLToPath(new URL("./src", import.meta.url)),
-      // secrets.ts imports "server-only" (a Next build-time guard). In vitest
-      // the package's default export throws, so tests resolve it to a stub;
-      // the guard itself is enforced by the Next compiler for client bundles.
-      "server-only": fileURLToPath(
-        new URL("./tests/helpers/server-only-stub.ts", import.meta.url),
-      ),
-    },
+    alias: [
+      {
+        find: /^@\//,
+        replacement: `${fileURLToPath(new URL("./src", import.meta.url))}/`,
+      },
+      {
+        // secrets.ts imports "server-only" (a Next build-time guard). In vitest
+        // the package's default export throws, so tests resolve it to a stub;
+        // the guard itself is enforced by the Next compiler for client bundles.
+        find: "server-only",
+        replacement: fileURLToPath(
+          new URL("./tests/helpers/server-only-stub.ts", import.meta.url),
+        ),
+      },
+      {
+        // @vercel/blob imports fetch from undici directly, bypassing msw's
+        // globalThis patch. Route ALL undici imports (incl. the SDK's nested
+        // copy) through a stub that forwards to globalThis.fetch so msw
+        // intercepts the SDK's HTTP traffic (network-free blob tests).
+        find: /^undici$/,
+        replacement: fileURLToPath(
+          new URL("./tests/helpers/undici-stub.ts", import.meta.url),
+        ),
+      },
+    ],
   },
 });

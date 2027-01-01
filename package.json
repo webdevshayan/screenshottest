@@ -25,6 +25,7 @@
   "dependencies": {
     "@libsql/client": "0.18.0",
     "@tailwindcss/postcss": "4.3.5",
+    "@vercel/blob": "2.9.0",
     "bcryptjs": "3.0.3",
     "drizzle-orm": "0.45.4",
     "next": "15.5.31",
@@ -53,6 +54,9 @@
   "overrides": {
     "next": {
       "postcss": "^8.5.23"
+    },
+    "@vercel/cli-config": {
+      "zod": "4.6.7"
     }
   }
 }
