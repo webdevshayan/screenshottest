@@ -233,3 +233,27 @@ export async function getShareBySlug(db: Db, slug: string): Promise<Share | null
   const rows = await db.select().from(shares).where(eq(shares.slug, slug)).limit(1);
   return rows[0] ?? null;
 }
+
+// ---------------------------------------------------------------------------
+// dashboard assembly (T09) — owner-scoped by construction
+
+export interface DashboardRowData {
+  monitor: Monitor;
+  lastRun: Run | null;
+  lastDiff: Diff | null;
+}
+
+/** Monitors + latest run + its diff for one user. The only dashboard query path. */
+export async function getDashboardRows(
+  db: Db,
+  userId: string,
+): Promise<DashboardRowData[]> {
+  const userMonitors = await listMonitorsForUser(db, userId);
+  const rows: DashboardRowData[] = [];
+  for (const monitor of userMonitors) {
+    const lastRun = await getLatestRunForMonitor(db, monitor.id, userId);
+    const lastDiff = lastRun === null ? null : await getDiffForRun(db, lastRun.id);
+    rows.push({ monitor, lastRun, lastDiff });
+  }
+  return rows;
+}
