@@ -2,6 +2,7 @@ import { and, desc, eq, isNotNull, ne, type SQL } from "drizzle-orm";
 import { diffs, monitors, runs, shares, users } from "./schema";
 import type { Db } from "./index";
 import { newId } from "./uuid";
+import { generateShareSlug } from "@/lib/slug";
 import type { InferSelectModel } from "drizzle-orm";
 
 export type User = InferSelectModel<typeof users>;
@@ -449,7 +450,7 @@ export async function getOwnedDiffForUser(
 }
 
 // ---------------------------------------------------------------------------
-// shares (created/revoked in a later phase; read helper for share views)
+// shares (T27 — ARCH §2, SEC-11; the slug is the ONLY public handle)
 
 export async function getShareBySlug(db: Db, slug: string): Promise<Share | null> {
   const rows = await db.select().from(shares).where(eq(shares.slug, slug)).limit(1);
@@ -459,6 +460,79 @@ export async function getShareBySlug(db: Db, slug: string): Promise<Share | null
 /** The share row for a diff, if one exists (one share per diff — T27). */
 export async function getShareForDiff(db: Db, diffId: string): Promise<Share | null> {
   const rows = await db.select().from(shares).where(eq(shares.diffId, diffId)).limit(1);
+  return rows[0] ?? null;
+}
+
+/**
+ * Create the share row for a diff with a fresh unguessable slug (SEC-11).
+ * Retries on a slug collision (shares_slug_uq, ~2⁻⁹⁶ per attempt); any other
+ * failure rethrows. diffId is caller-validated as OWNED before this runs.
+ */
+export async function insertShare(db: Db, diffId: string): Promise<Share> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const created = await db
+        .insert(shares)
+        .values({ id: newId(), diffId, slug: generateShareSlug() })
+        .returning();
+      const row = created[0];
+      if (row === undefined) {
+        throw new Error("share insert returned no row");
+      }
+      return row;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const isSlugCollision = message.includes("shares.slug");
+      if (!isSlugCollision || attempt === 2) {
+        throw error;
+      }
+    }
+  }
+  throw new Error("share slug collision retries exhausted");
+}
+
+/**
+ * Revoke by slug — owner-scoped join IN THE SQL (SEC-04): a foreign slug is
+ * indistinguishable from unknown (both false). True when a row was deleted.
+ */
+export async function deleteShareBySlug(db: Db, slug: string, userId: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: shares.id })
+    .from(shares)
+    .innerJoin(diffs, eq(shares.diffId, diffs.id))
+    .innerJoin(runs, eq(diffs.runId, runs.id))
+    .innerJoin(monitors, eq(runs.monitorId, monitors.id))
+    .where(and(eq(shares.slug, slug), eq(monitors.userId, userId)))
+    .limit(1);
+  const target = rows[0];
+  if (target === undefined) {
+    return false;
+  }
+  const deleted = await db.delete(shares).where(eq(shares.id, target.id)).returning();
+  return deleted.length > 0;
+}
+
+export interface ShareView {
+  share: Share;
+  diff: Diff;
+  run: Run;
+  monitor: Monitor;
+}
+
+/**
+ * The PUBLIC share view bundle (no session — the slug is the capability):
+ * share → diff → run → monitor. Null for unknown/revoked slugs (uniform —
+ * no existence leak). Rendered by /d/[slug] with `revalidate = 60`.
+ */
+export async function getShareViewBySlug(db: Db, slug: string): Promise<ShareView | null> {
+  const rows = await db
+    .select({ share: shares, diff: diffs, run: runs, monitor: monitors })
+    .from(shares)
+    .innerJoin(diffs, eq(shares.diffId, diffs.id))
+    .innerJoin(runs, eq(diffs.runId, runs.id))
+    .innerJoin(monitors, eq(runs.monitorId, monitors.id))
+    .where(eq(shares.slug, slug))
+    .limit(1);
   return rows[0] ?? null;
 }
 

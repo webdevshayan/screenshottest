@@ -6,15 +6,18 @@ import {
   getDiffForRun,
   getLatestRunForMonitor,
   getMonitorForUser,
+  getShareForDiff,
   listHistoryForMonitor,
 } from "@/db/queries";
 import { isUuidShape } from "@/schemas/monitor";
 import { mintStorageUrl } from "@/lib/storage/signing";
+import { getAppUrl } from "@/lib/env";
 import { serializeHistoryPoint } from "@/lib/history-view";
 import { LatestDiff, type DiffPanelSpec } from "@/components/LatestDiff";
 import { RunHistory } from "@/components/RunHistory";
 import { TrendChart } from "@/components/TrendChart";
 import { MonitorActions } from "@/components/MonitorActions";
+import { ShareActions } from "@/components/ShareActions";
 
 export const metadata: Metadata = {
   title: "Monitor",
@@ -47,6 +50,8 @@ export default async function MonitorDetailPage({
   // last 50 runs — the trend chart's data window (ARCH §11)
   const history = await listHistoryForMonitor(db, id, session.uid, 50);
   const points = history.map(serializeHistoryPoint);
+  // share manager: at most one share per diff (upsert semantics, T27)
+  const share = lastDiff === null ? null : await getShareForDiff(db, lastDiff.id);
   // most recent ok run (history is ASC — scan from the end)
   const lastOkRunId = history.findLast((row) => row.runStatus === "ok")?.runId ?? null;
 
@@ -131,6 +136,21 @@ export default async function MonitorDetailPage({
           Run-now quota: 6 per hour per monitor. Pinning a baseline compares
           every future run against that capture until you unpin it.
         </p>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="text-sm font-semibold">Share link</h2>
+        {lastDiff !== null && share !== null ? (
+          <ShareActions
+            slug={share.slug}
+            url={`${getAppUrl()}/d/${share.slug}`}
+          />
+        ) : (
+          <p className="text-xs text-neutral-600">
+            No share link yet — use the Share action above to publish the
+            latest diff to an unguessable public URL.
+          </p>
+        )}
       </section>
     </main>
   );
