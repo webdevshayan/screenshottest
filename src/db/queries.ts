@@ -168,7 +168,10 @@ export interface InsertRunValues {
 export async function insertRun(db: Db, values: InsertRunValues): Promise<Run> {
   const created = await db
     .insert(runs)
-    .values({ id: values.id ?? newId(), ...values })
+    // Spread FIRST, id computed LAST: the old `{ id: values.id ?? newId(),
+    // ...values }` let the spread's own `id?: undefined` clobber the computed
+    // key (an explicit `id: undefined` is an own property and overwrites).
+    .values({ ...values, id: values.id ?? newId() })
     .returning();
   const row = created[0];
   if (row === undefined) {

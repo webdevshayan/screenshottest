@@ -6,6 +6,12 @@ import path from "node:path";
 import { bootstrapSchema } from "@/db/bootstrap";
 import { newId } from "@/db/uuid";
 import {
+  insertDiff,
+  insertMonitor,
+  insertRun,
+  type InsertMonitorValues,
+} from "@/db/queries";
+import {
   afterAllCleanup,
   getTestDb,
   seedMonitorChain,
@@ -21,6 +27,20 @@ const EXPECTED_TABLES = [
   "blobs",
   "rate_limit_hits",
 ];
+
+const UUID_V4 =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+function monitorValues(): InsertMonitorValues {
+  return {
+    name: "Id Audit Target",
+    url: "https://id-audit.test/",
+    viewportW: 1280,
+    viewportH: 720,
+    scheduleCron: "0 3 * * *",
+    thresholdPct: 2,
+  };
+}
 
 function tmpFileDb(): { client: Client; cleanup: () => void } {
   const dir = mkdtempSync(path.join(tmpdir(), "screenshottest-dbtest-"));
@@ -74,6 +94,84 @@ describe("db — bootstrap", () => {
   });
 });
 
+describe("db — insert helper id preservation (spread-order regression)", () => {
+  // Shares the file's single tmp DB (created on first getTestDb(); the FK
+  // cascade describe's afterAllCleanup is the file's one teardown — after
+  // that the memoized getDb() client points at a deleted file, so this
+  // describe must run BEFORE any cleanup).
+
+  it("insertRun without id returns a valid generated id (omitted and explicitly undefined)", async () => {
+    const { db } = await getTestDb();
+    const { userA } = await seedUsers(db);
+    const monitor = await insertMonitor(db, userA.id, monitorValues());
+
+    const omitted = await insertRun(db, { monitorId: monitor.id, status: "ok" });
+    expect(omitted.id).toMatch(UUID_V4);
+
+    // The old `{ id: ..., ...values }` spread let this own `id: undefined`
+    // property clobber the computed key (values(): NOT NULL PK failure).
+    const explicitUndefined = await insertRun(db, {
+      id: undefined,
+      monitorId: monitor.id,
+      status: "ok",
+    });
+    expect(explicitUndefined.id).toMatch(UUID_V4);
+    expect(explicitUndefined.id).not.toBe(omitted.id);
+  });
+
+  it("insertRun with an explicit id preserves it exactly", async () => {
+    const { db } = await getTestDb();
+    const { userA } = await seedUsers(db);
+    const monitor = await insertMonitor(db, userA.id, monitorValues());
+    const runId = newId();
+    const run = await insertRun(db, {
+      id: runId,
+      monitorId: monitor.id,
+      status: "ok",
+    });
+    expect(run.id).toBe(runId); // storage key component — must survive verbatim
+  });
+
+  it("insertDiff generates a valid id without one and preserves an explicit id", async () => {
+    const { db } = await getTestDb();
+    const { userA } = await seedUsers(db);
+    const monitor = await insertMonitor(db, userA.id, monitorValues());
+    // diffs_run_uq: at most one diff per run — two runs, one diff each.
+    const runA = newId();
+    const runB = newId();
+    await insertRun(db, { id: runA, monitorId: monitor.id, status: "ok" });
+    await insertRun(db, { id: runB, monitorId: monitor.id, status: "ok" });
+
+    const generated = await insertDiff(db, {
+      runId: runA,
+      baselineRunId: runA,
+      baselineScreenshotKey: `shots/${monitor.id}/${runA}.png`,
+      diffPixelRatio: 0,
+      diffImageKey: null,
+    });
+    expect(generated.id).toMatch(UUID_V4);
+
+    const diffId = newId();
+    const explicit = await insertDiff(db, {
+      id: diffId,
+      runId: runB,
+      baselineRunId: runB,
+      baselineScreenshotKey: `shots/${monitor.id}/${runB}.png`,
+      diffPixelRatio: null,
+      diffImageKey: null,
+    });
+    expect(explicit.id).toBe(diffId); // diff-image key component
+  });
+
+  it("insertMonitor generates its own id (values carry no id — audit pin)", async () => {
+    const { db } = await getTestDb();
+    const { userA } = await seedUsers(db);
+    const monitor = await insertMonitor(db, userA.id, monitorValues());
+    expect(monitor.id).toMatch(UUID_V4);
+    expect(monitor.userId).toBe(userA.id);
+  });
+});
+
 describe("db — FK cascade monitor → runs → diffs → shares", () => {
   let client: Client;
   beforeAll(async () => {
@@ -113,6 +211,7 @@ describe("db — FK cascade monitor → runs → diffs → shares", () => {
     void newId; // keep uuid import used by seed helpers' shared module graph
   });
 });
+
 
 describe("db — getDb() memoization + config guard", () => {
   it("concurrent getDb() calls share one client and one bootstrap", async () => {
