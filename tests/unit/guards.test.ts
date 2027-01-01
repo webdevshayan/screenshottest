@@ -116,6 +116,7 @@ describe("guards — CI workflow shape", () => {
       "npm run check:bundle",
       "npm run db:check:drift",
       "npm run sec:check",
+      "npm run sec:selftest",
     ]) {
       expect(yml).toContain(step);
     }
@@ -144,5 +145,91 @@ describe("guards — CI workflow shape", () => {
     const script = read("scripts/migrate-local.mjs");
     expect(script).toContain("drizzle");
     expect(script).toContain("statement-breakpoint");
+  });
+});
+
+describe("guards — T31 SEC census contracts (source-level mirrors of sec:check)", () => {
+  function codeBody(relativePath: string): string {
+    // strip pure comment lines the same way sec:check counts do
+    return read(relativePath)
+      .split("\n")
+      .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
+      .join("\n");
+  }
+
+  function countMatches(relativePath: string, re: RegExp): number {
+    return codeBody(relativePath).match(re)?.length ?? 0;
+  }
+
+  it("the vision gateway holds THE fetch site; providers make exactly one gateway call each (DEV-20)", () => {
+    expect(countMatches("src/lib/vision/gateway.ts", /\bfetch\s*\(/)).toBe(1);
+    for (const provider of ["openai", "openrouter", "gemini"]) {
+      expect(
+        countMatches(`src/lib/vision/${provider}.ts`, /\bfetch\s*\(/),
+        `${provider} literal fetch`,
+      ).toBe(0);
+      expect(
+        countMatches(`src/lib/vision/${provider}.ts`, /postPinnedJson\s*\(/),
+        `${provider} gateway calls`,
+      ).toBe(1);
+    }
+  });
+
+  it("page.route( lives only in the playwright adapters module (DEV-15)", () => {
+    expect(countMatches("src/lib/shot/playwright-page.ts", /page\.route\s*\(/)).toBe(1);
+    expect(countMatches("src/lib/shot/capture.ts", /page\.route\s*\(/)).toBe(0);
+  });
+
+  it("the Chromium DNS pin is built once and consumed only by the two launchers", () => {
+    expect(
+      read("src/lib/shot/host-resolver-rules.ts").match(/export function hostResolverRulesArg/),
+    ).not.toBeNull();
+    expect(codeBody("src/lib/ssrf.ts")).not.toContain("--host-resolver-rules=");
+  });
+
+  it("the alert gateways route ONE outbound call through the fetchImpl seam", () => {
+    for (const gateway of ["webhook", "email"]) {
+      const file = `src/lib/alerts/${gateway}.ts`;
+      expect(countMatches(file, /\bfetch\s*\(/), `${gateway} literal fetch`).toBe(0);
+      expect(countMatches(file, /await\s+fetchImpl\s*\(/), `${gateway} seam calls`).toBe(1);
+      expect(countMatches(file, /\?\?\s*fetch\b/), `${gateway} global default`).toBe(1);
+    }
+  });
+
+  it("every protected route imports the rate limiter (ARCH §13 matrix)", () => {
+    for (const route of [
+      "src/app/api/auth/login/route.ts",
+      "src/app/api/monitors/route.ts",
+      "src/app/api/monitors/[id]/route.ts",
+      "src/app/api/monitors/[id]/run/route.ts",
+      "src/app/api/monitors/[id]/history/route.ts",
+      "src/app/api/shares/route.ts",
+    ]) {
+      expect(read(route), route).toContain("ratelimit");
+    }
+  });
+
+  it("the allowlist env name is absent from committed production config files", () => {
+    for (const cfg of ["vercel.json", "next.config.ts", "package.json", ".github/workflows/ci.yml"]) {
+      expect(read(cfg), cfg).not.toContain("SCREENSHOT_ALLOWLIST_HOSTS");
+    }
+  });
+
+  it("check-token-hygiene ENV_OWNERS covers the DATA_MODEL §6 secret inventory (SEC-09)", () => {
+    const secrets = [
+      "ADMIN_PASSWORD",
+      "SESSION_SECRET",
+      "CRON_SECRET",
+      "TURSO_AUTH_TOKEN",
+      "BLOB_READ_WRITE_TOKEN",
+      "OPENAI_API_KEY",
+      "OPENROUTER_API_KEY",
+      "GEMINI_API_KEY",
+      "RESEND_API_KEY",
+    ];
+    const owners = read("scripts/check-token-hygiene.mjs");
+    for (const name of secrets) {
+      expect(owners, name).toMatch(new RegExp(`${name}: \\[`));
+    }
   });
 });

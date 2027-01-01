@@ -20,7 +20,8 @@
     "check:no-danger": "node scripts/check-no-danger.mjs",
     "check:tokens": "node scripts/check-token-hygiene.mjs",
     "check:bundle": "node scripts/check-bundle-size.mjs",
-    "sec:check": "node scripts/sec-check.mjs"
+    "sec:check": "node scripts/sec-check.mjs",
+    "sec:selftest": "node scripts/sec-check-selftest.mjs"
   },
   "dependencies": {
     "@libsql/client": "0.18.0",
