@@ -44,3 +44,6 @@ jobs:
 
       - name: Guard — schema drift (bootstrap ≡ migrations)
         run: npm run db:check:drift
+
+      - name: Guard — security review rules (SEC-04/SEC-07)
+        run: npm run sec:check

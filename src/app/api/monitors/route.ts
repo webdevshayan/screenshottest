@@ -79,8 +79,7 @@ export async function POST(request: Request): Promise<Response> {
 
   try {
     const db = await getDb();
-    const monitor = await insertMonitor(db, {
-      userId: session.uid,
+    const monitor = await insertMonitor(db, session.uid, {
       name: parsed.data.name,
       url: parsed.data.url,
       viewportW: parsed.data.viewportW,

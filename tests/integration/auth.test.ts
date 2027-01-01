@@ -196,4 +196,18 @@ describe("auth — logout", () => {
     );
     expect(res.status).toBe(401);
   });
+
+  it("T10 regression: logout is CSRF-gated (missing Origin → 403)", async () => {
+    const { signSession } = await import("@/lib/session");
+    const { value } = signSession("op-row-id", { secret: TEST_SESSION_SECRET });
+    const { POST: logoutRoute_POST } = await import("@/app/api/auth/logout/route");
+    const res = await logoutRoute_POST(
+      new Request(`${ORIGIN}/api/auth/logout`, {
+        method: "POST",
+        headers: { cookie: `st_session=${value}` }, // no Origin header
+      }),
+    );
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe("forbidden");
+  });
 });

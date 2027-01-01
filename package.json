@@ -19,7 +19,8 @@
     "db:check:drift": "node scripts/check-schema-drift.mjs",
     "check:no-danger": "node scripts/check-no-danger.mjs",
     "check:tokens": "node scripts/check-token-hygiene.mjs",
-    "check:bundle": "node scripts/check-bundle-size.mjs"
+    "check:bundle": "node scripts/check-bundle-size.mjs",
+    "sec:check": "node scripts/sec-check.mjs"
   },
   "dependencies": {
     "@libsql/client": "0.18.0",

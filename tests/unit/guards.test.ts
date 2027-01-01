@@ -115,6 +115,7 @@ describe("guards — CI workflow shape", () => {
       "npm run check:tokens",
       "npm run check:bundle",
       "npm run db:check:drift",
+      "npm run sec:check",
     ]) {
       expect(yml).toContain(step);
     }

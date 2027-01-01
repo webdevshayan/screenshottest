@@ -45,7 +45,6 @@ export async function getOrCreateOperatorUser(db: Db): Promise<User> {
 // monitors (owner-scoped — every function takes userId)
 
 export interface InsertMonitorValues {
-  userId: string;
   name: string;
   url: string;
   viewportW: number;
@@ -54,13 +53,15 @@ export interface InsertMonitorValues {
   thresholdPct: number;
 }
 
+/** Owner-scoped by signature: userId is an explicit parameter (SEC-04). */
 export async function insertMonitor(
   db: Db,
+  userId: string,
   values: InsertMonitorValues,
 ): Promise<Monitor> {
   const created = await db
     .insert(monitors)
-    .values({ id: newId(), ...values })
+    .values({ id: newId(), userId, ...values })
     .returning();
   const row = created[0];
   if (row === undefined) {
