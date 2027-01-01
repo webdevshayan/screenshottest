@@ -385,6 +385,70 @@ export async function markDiffAlerted(
 }
 
 // ---------------------------------------------------------------------------
+// history (T25 — ARCH §11: runs ⟕ diffs scoped by owner)
+
+export interface HistoryRow {
+  runId: string;
+  startedAt: Date;
+  runStatus: "ok" | "failed" | "timeout";
+  httpStatus: number | null;
+  /** null = no diff row (failed run) or baseline/undecodable diff. */
+  diffRatio: number | null;
+  /** The monitor's threshold — constant across the monitor's rows. */
+  thresholdPct: number;
+  alertedAt: Date | null;
+}
+
+/**
+ * The last `limit` runs of an owned monitor ASC by time (newest last), left
+ * joined with their diffs (a run has at most one — diffs_run_uq). Owner scope
+ * IN THE SQL (SEC-04). Failed runs have no diff and carry diffRatio null —
+ * runStatus carries them (DEV-27: "last 50 diffs" = last 50 runs joined with
+ * their diffs so failures stay visible in history; the API serializes the
+ * pinned §11 shape from these rows).
+ */
+export async function listHistoryForMonitor(
+  db: Db,
+  monitorId: string,
+  userId: string,
+  limit = 50,
+): Promise<HistoryRow[]> {
+  const rows = await db
+    .select({
+      runId: runs.id,
+      startedAt: runs.startedAt,
+      runStatus: runs.status,
+      httpStatus: runs.httpStatus,
+      diffRatio: diffs.diffPixelRatio,
+      thresholdPct: monitors.thresholdPct,
+      alertedAt: diffs.alertedAt,
+    })
+    .from(runs)
+    .innerJoin(monitors, eq(runs.monitorId, monitors.id))
+    .leftJoin(diffs, eq(diffs.runId, runs.id))
+    .where(and(eq(runs.monitorId, monitorId), eq(monitors.userId, userId)))
+    .orderBy(desc(runs.startedAt))
+    .limit(limit);
+  return rows.reverse();
+}
+
+/** An owned diff (diffs ⟕ runs ⟕ monitors scoped by the monitor's owner). */
+export async function getOwnedDiffForUser(
+  db: Db,
+  diffId: string,
+  userId: string,
+): Promise<Diff | null> {
+  const rows = await db
+    .select({ diff: diffs })
+    .from(diffs)
+    .innerJoin(runs, eq(diffs.runId, runs.id))
+    .innerJoin(monitors, eq(runs.monitorId, monitors.id))
+    .where(and(eq(diffs.id, diffId), eq(monitors.userId, userId)))
+    .limit(1);
+  return rows[0]?.diff ?? null;
+}
+
+// ---------------------------------------------------------------------------
 // shares (created/revoked in a later phase; read helper for share views)
 
 export async function getShareBySlug(db: Db, slug: string): Promise<Share | null> {
