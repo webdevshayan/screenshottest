@@ -1,0 +1,235 @@
+import { and, desc, eq } from "drizzle-orm";
+import { diffs, monitors, runs, shares, users } from "./schema";
+import type { Db } from "./index";
+import { newId } from "./uuid";
+import type { InferSelectModel } from "drizzle-orm";
+
+export type User = InferSelectModel<typeof users>;
+export type Monitor = InferSelectModel<typeof monitors>;
+export type Run = InferSelectModel<typeof runs>;
+export type Diff = InferSelectModel<typeof diffs>;
+export type Share = InferSelectModel<typeof shares>;
+
+// Typed, owner-scoped query helpers (SEC-04: scoping is the query, not a
+// post-filter). There is deliberately NO unscoped monitor accessor — every
+// monitor/run read that originates from a session carries userId and filters
+// in the SQL itself. Foreign ids are indistinguishable from unknown ids
+// (both yield null → routes answer 404 uniformly).
+
+// ---------------------------------------------------------------------------
+// users
+
+/** Get-or-create the single operator row (first successful login). */
+export async function getOrCreateOperatorUser(db: Db): Promise<User> {
+  const existing = await db
+    .select()
+    .from(users)
+    .where(eq(users.isOperator, true))
+    .limit(1);
+  const found = existing[0];
+  if (found !== undefined) {
+    return found;
+  }
+  const created = await db
+    .insert(users)
+    .values({ id: newId(), label: "operator", isOperator: true })
+    .returning();
+  const row = created[0];
+  if (row === undefined) {
+    throw new Error("operator user insert returned no row");
+  }
+  return row;
+}
+
+// ---------------------------------------------------------------------------
+// monitors (owner-scoped — every function takes userId)
+
+export interface InsertMonitorValues {
+  userId: string;
+  name: string;
+  url: string;
+  viewportW: number;
+  viewportH: number;
+  scheduleCron: string;
+  thresholdPct: number;
+}
+
+export async function insertMonitor(
+  db: Db,
+  values: InsertMonitorValues,
+): Promise<Monitor> {
+  const created = await db
+    .insert(monitors)
+    .values({ id: newId(), ...values })
+    .returning();
+  const row = created[0];
+  if (row === undefined) {
+    throw new Error("monitor insert returned no row");
+  }
+  return row;
+}
+
+export async function listMonitorsForUser(
+  db: Db,
+  userId: string,
+): Promise<Monitor[]> {
+  return db
+    .select()
+    .from(monitors)
+    .where(eq(monitors.userId, userId))
+    .orderBy(desc(monitors.createdAt));
+}
+
+export async function getMonitorForUser(
+  db: Db,
+  id: string,
+  userId: string,
+): Promise<Monitor | null> {
+  const rows = await db
+    .select()
+    .from(monitors)
+    .where(and(eq(monitors.id, id), eq(monitors.userId, userId)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export interface UpdateMonitorPatch {
+  name?: string;
+  scheduleCron?: string;
+  thresholdPct?: number;
+  status?: "active" | "paused";
+  baselineRunId?: string | null;
+  viewportW?: number;
+  viewportH?: number;
+}
+
+export async function updateMonitorForUser(
+  db: Db,
+  id: string,
+  userId: string,
+  patch: UpdateMonitorPatch,
+): Promise<Monitor | null> {
+  const updated = await db
+    .update(monitors)
+    .set({ ...patch, updatedAt: new Date() })
+    .where(and(eq(monitors.id, id), eq(monitors.userId, userId)))
+    .returning();
+  return updated[0] ?? null;
+}
+
+export async function deleteMonitorForUser(
+  db: Db,
+  id: string,
+  userId: string,
+): Promise<boolean> {
+  const deleted = await db
+    .delete(monitors)
+    .where(and(eq(monitors.id, id), eq(monitors.userId, userId)))
+    .returning();
+  return deleted.length > 0;
+}
+
+// ---------------------------------------------------------------------------
+// runs + diffs
+
+export interface InsertRunValues {
+  monitorId: string;
+  status: "ok" | "failed" | "timeout";
+  screenshotKey?: string | null;
+  httpStatus?: number | null;
+  errorMessage?: string | null;
+  durationMs?: number | null;
+  finishedAt?: Date | null;
+}
+
+export async function insertRun(db: Db, values: InsertRunValues): Promise<Run> {
+  const created = await db
+    .insert(runs)
+    .values({ id: newId(), ...values })
+    .returning();
+  const row = created[0];
+  if (row === undefined) {
+    throw new Error("run insert returned no row");
+  }
+  return row;
+}
+
+/**
+ * An owned ok run — used by the baseline-pin PATCH. The join scopes by the
+ * monitor's owner, so a foreign run id is indistinguishable from unknown.
+ */
+export async function getOwnedOkRunForUser(
+  db: Db,
+  runId: string,
+  userId: string,
+): Promise<Run | null> {
+  const rows = await db
+    .select({ run: runs })
+    .from(runs)
+    .innerJoin(monitors, eq(runs.monitorId, monitors.id))
+    .where(
+      and(
+        eq(runs.id, runId),
+        eq(monitors.userId, userId),
+        eq(runs.status, "ok"),
+      ),
+    )
+    .limit(1);
+  const row = rows[0]?.run;
+  return row ?? null;
+}
+
+/** Latest run of an owned monitor (any status), newest first. */
+export async function getLatestRunForMonitor(
+  db: Db,
+  monitorId: string,
+  userId: string,
+): Promise<Run | null> {
+  const rows = await db
+    .select({ run: runs })
+    .from(runs)
+    .innerJoin(monitors, eq(runs.monitorId, monitors.id))
+    .where(and(eq(runs.monitorId, monitorId), eq(monitors.userId, userId)))
+    .orderBy(desc(runs.startedAt))
+    .limit(1);
+  const row = rows[0]?.run;
+  return row ?? null;
+}
+
+/** The diff row for a run (at most one — diffs_run_uq). */
+export async function getDiffForRun(db: Db, runId: string): Promise<Diff | null> {
+  const rows = await db.select().from(diffs).where(eq(diffs.runId, runId)).limit(1);
+  return rows[0] ?? null;
+}
+
+export interface InsertDiffValues {
+  runId: string;
+  baselineRunId: string;
+  baselineScreenshotKey: string;
+  diffPixelRatio: number | null;
+  diffImageKey: string | null;
+  visionStatus?: "ok" | "pixel_only" | "error" | "skipped";
+  visionProvider?: string | null;
+  visionMd?: string | null;
+  regionReportJson?: unknown;
+}
+
+export async function insertDiff(db: Db, values: InsertDiffValues): Promise<Diff> {
+  const created = await db
+    .insert(diffs)
+    .values({ id: newId(), ...values })
+    .returning();
+  const row = created[0];
+  if (row === undefined) {
+    throw new Error("diff insert returned no row");
+  }
+  return row;
+}
+
+// ---------------------------------------------------------------------------
+// shares (created/revoked in a later phase; read helper for share views)
+
+export async function getShareBySlug(db: Db, slug: string): Promise<Share | null> {
+  const rows = await db.select().from(shares).where(eq(shares.slug, slug)).limit(1);
+  return rows[0] ?? null;
+}
