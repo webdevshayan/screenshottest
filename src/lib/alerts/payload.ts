@@ -1,4 +1,4 @@
-import { getAppEnv } from "@/lib/env";
+import { getAppUrl } from "@/lib/env";
 import { sanitizeVisionText } from "@/lib/vision/response";
 
 // Uniform alert payload (ARCHITECTURE §9, SEC-06): the ONE JSON shape carried
@@ -57,7 +57,7 @@ export interface AlertPayload {
  * never leak into the outgoing payload.
  */
 export function buildAlertPayload(input: AlertPayloadInput): AlertPayload {
-  const appUrl = input.appUrl ?? getAppEnv().NEXT_PUBLIC_APP_URL;
+  const appUrl = input.appUrl ?? getAppUrl();
   const occurredAt = (input.occurredAt ?? new Date()).toISOString();
   const visionSummary = sanitizeVisionText(input.visionSummary ?? "").slice(
     0,
