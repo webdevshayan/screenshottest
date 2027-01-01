@@ -44,11 +44,13 @@ describe("session — sign/verify", () => {
   it("rejects tampered payloads and signatures (single bit flip)", () => {
     const { value } = signSession("op-uid-1", { secret: SECRET_A });
     const [body, sig] = value.split(".");
-    // flip one character of the body
-    const flippedBody = `${body!.slice(0, -1)}${body!.endsWith("A") ? "B" : "A"}`;
+    // flip one character of the body — FIRST char (always carries data bits;
+    // flipping the LAST char can land in base64 padding bits, which decodes
+    // to identical bytes and legitimately still verifies)
+    const flippedBody = `B${body!.slice(1)}`;
     expect(verifySession(`${flippedBody}.${sig}`, { secret: SECRET_A })).toBeNull();
-    // flip one character of the signature
-    const flippedSig = `${sig!.slice(0, -1)}${sig!.endsWith("A") ? "B" : "A"}`;
+    // flip one character of the signature (same padding rule → first char)
+    const flippedSig = `${sig!.startsWith("B") ? "A" : "B"}${sig!.slice(1)}`;
     expect(verifySession(`${body}.${flippedSig}`, { secret: SECRET_A })).toBeNull();
   });
 
