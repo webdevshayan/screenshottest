@@ -120,7 +120,7 @@ export function TrendChart({
         role="img"
         aria-label={summaryLabel(points, thresholdPct, yMax)}
         viewBox={`0 0 ${TREND_VIEW_W} ${TREND_VIEW_H}`}
-        className="w-full"
+        className="trend-enter w-full"
         data-testid="trend-chart"
       >
         {/* axes + y scale labels (0% and yMax%) */}
@@ -189,6 +189,7 @@ export function TrendChart({
       {/* Non-JS fallback: the same data as a table (ARCH §11) */}
       <noscript>
         <table className="w-full text-left text-xs">
+          <caption className="sr-only">Trend data — one row per run</caption>
           <thead>
             <tr>
               <th scope="col">Started (UTC)</th>

@@ -3,3 +3,32 @@
 :root {
   color-scheme: light;
 }
+
+/* Accessibility baseline (T30):
+   1. Visible keyboard focus everywhere — the utility classes only restyle the
+      border on text inputs; a single :focus-visible outline guarantees every
+      interactive element (buttons, links, selects, range) shows a visible
+      focus ring without adding outlines for pointer users.
+   2. Reduced-motion respect: the TrendChart entry animation is defined ONLY
+      inside the no-preference media query, so under prefers-reduced-motion
+      the chart renders in its final state with zero motion. */
+:focus-visible {
+  outline: 2px solid var(--color-neutral-900);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .trend-enter {
+    animation: trend-enter 600ms ease-out both;
+  }
+  @keyframes trend-enter {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}

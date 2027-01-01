@@ -40,7 +40,7 @@ const REQUEST_ACCESS_MAILTO =
 
 export default function PricingPage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center gap-8 px-6 py-16">
+    <main id="main" className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center gap-8 px-6 py-16">
       <section className="flex flex-col items-center gap-4 text-center">
         <h1 className="text-3xl font-semibold tracking-tight">Pricing</h1>
         <p className="max-w-xl text-sm text-neutral-700">

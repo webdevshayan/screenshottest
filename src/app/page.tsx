@@ -38,7 +38,7 @@ const STEPS = [
 
 export default function HomePage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center gap-10 px-6 py-16">
+    <main id="main" className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center gap-10 px-6 py-16">
       <section className="flex flex-col items-center gap-5 text-center">
         <h1 className="text-4xl font-semibold tracking-tight">
           Know the moment your site&apos;s visuals break

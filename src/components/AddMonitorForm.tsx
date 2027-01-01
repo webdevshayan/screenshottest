@@ -145,9 +145,10 @@ export function AddMonitorForm() {
           onChange={(e) => setName(e.target.value)}
           disabled={pending}
           aria-invalid={fieldErrors["name"] !== undefined}
+          aria-describedby={fieldErrors["name"] !== undefined ? "monitor-name-error" : undefined}
         />
         {fieldErrors["name"] !== undefined ? (
-          <p role="alert" className="text-xs text-red-700">
+          <p id="monitor-name-error" role="alert" className="text-xs text-red-700">
             {fieldErrors["name"]}
           </p>
         ) : null}
@@ -193,7 +194,7 @@ export function AddMonitorForm() {
           </div>
         ) : null}
         {fieldErrors["viewportW"] !== undefined || fieldErrors["viewportH"] !== undefined ? (
-          <p role="alert" className="text-xs text-red-700">
+          <p id="monitor-viewport-error" role="alert" className="text-xs text-red-700">
             {fieldErrors["viewportW"] ?? fieldErrors["viewportH"]}
           </p>
         ) : null}
@@ -220,18 +221,19 @@ export function AddMonitorForm() {
             <Input
               id="monitor-cron"
               aria-label="Custom cron expression"
+              aria-describedby="monitor-cron-help"
               placeholder="0 3 * * *"
               value={advancedCron}
               onChange={(e) => setAdvancedCron(e.target.value)}
               disabled={pending}
             />
-            <p className="text-xs text-neutral-500">
+            <p id="monitor-cron-help" className="text-xs text-neutral-500">
               Restricted 5-field cron: minute hour day-of-month month day-of-week.
             </p>
           </>
         ) : null}
         {fieldErrors["scheduleCron"] !== undefined ? (
-          <p role="alert" className="text-xs text-red-700">
+          <p id="monitor-schedule-error" role="alert" className="text-xs text-red-700">
             {fieldErrors["scheduleCron"]}
           </p>
         ) : null}
@@ -251,9 +253,12 @@ export function AddMonitorForm() {
           value={threshold}
           onChange={(e) => setThreshold(e.target.value)}
           disabled={pending}
+          aria-describedby={
+            fieldErrors["thresholdPct"] !== undefined ? "monitor-threshold-error" : undefined
+          }
         />
         {fieldErrors["thresholdPct"] !== undefined ? (
-          <p role="alert" className="text-xs text-red-700">
+          <p id="monitor-threshold-error" role="alert" className="text-xs text-red-700">
             {fieldErrors["thresholdPct"]}
           </p>
         ) : null}

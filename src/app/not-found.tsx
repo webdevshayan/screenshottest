@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export default function NotFound() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col items-center justify-center gap-4 px-6 text-center">
+    <main id="main" className="mx-auto flex min-h-screen max-w-2xl flex-col items-center justify-center gap-4 px-6 text-center">
       <h1 className="text-3xl font-semibold">404 — page not found</h1>
       <p className="text-neutral-600">
         The page you requested does not exist or you do not have access to it.

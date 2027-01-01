@@ -23,6 +23,7 @@ export function RunHistory({ rows, thresholdPct }: { rows: HistoryRow[]; thresho
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-xs">
+        <caption className="sr-only">Run history — most recent runs</caption>
         <thead>
           <tr className="border-b border-neutral-200 text-neutral-600">
             <th scope="col" className="py-2 pr-4 font-medium">Started (UTC)</th>

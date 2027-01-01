@@ -70,7 +70,7 @@ export default async function ShareViewPage({
   ];
 
   return (
-    <main className="mx-auto flex max-w-5xl flex-col gap-6 px-6 py-10">
+    <main id="main" className="mx-auto flex max-w-5xl flex-col gap-6 px-6 py-10">
       <div>
         <p className="text-xs uppercase tracking-wide text-neutral-500">Visual diff report</p>
         <h1 className="text-2xl font-semibold tracking-tight">{monitor.name}</h1>
