@@ -1,0 +1,39 @@
+name: Deploy production
+
+# Ships main to Vercel production (project screenshottest) via the prebuilt
+# flow. CI (.github/workflows/ci.yml) also runs on push and validates
+# lint/typecheck/tests/build/guards — CI validates, this workflow ships.
+on:
+  push:
+    branches: [main]
+
+# Never overlap production deploys: queue pushes instead of cancelling a
+# running deploy (cancel-in-progress: false — a half-shipped production
+# deploy must not be abandoned mid-flight).
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Pull production environment (links the project)
+        run: npx -y vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+
+      - name: Build prebuilt production bundle
+        run: npx -y vercel@latest build --prod --token="$VERCEL_TOKEN"
+
+      - name: Deploy prebuilt bundle to production
+        run: npx -y vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN"
